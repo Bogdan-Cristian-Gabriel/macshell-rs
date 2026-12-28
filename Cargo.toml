@@ -1,0 +1,49 @@
+[package]
+name = "macshelld"
+version = "0.1.0"
+edition = "2024"
+description = "MacShell, the macOS-like shell for Hyprland, in Rust"
+license = "MIT"
+
+[lib]
+name = "macshelld"
+path = "src/lib.rs"
+
+[[bin]]
+name = "macshelld"
+path = "src/main.rs"
+doc = false
+
+[[bin]]
+name = "macbar-rs"
+path = "src/bar/main.rs"
+
+[dependencies]
+libc = "0.2.192"
+libpulse-binding = "2.30.1"
+image-webp = "0.2"
+resvg = { version = "0.51.0", default-features = false, features = ["raster-images"] }
+rustybuzz = "0.20.1"
+serde_json = { version = "1", features = ["preserve_order"] }
+smithay-client-toolkit = "0.21.1"
+wayland-backend = "0.3"
+wayland-client = "0.31"
+wayland-scanner = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+zbus = "5"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+# the tests draw and measure text: unoptimised that takes minutes
+[profile.test]
+opt-level = 1
+
+# for trying things out: nearly as fast as release, builds in seconds
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+strip = false

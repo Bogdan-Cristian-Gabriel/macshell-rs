@@ -1,0 +1,3 @@
+#!/bin/sh
+# macshell-call TARGET FUNCTION [ARGUMENT]: for key bindings. macbar-rs answers; if it isn't running, the original MacShell.
+"$HOME/.local/bin/macbar-rs" call "$@" 2>/dev/null || exec qs -c MacShell ipc call "$@"

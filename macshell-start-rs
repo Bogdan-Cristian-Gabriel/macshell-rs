@@ -1,0 +1,66 @@
+#!/bin/sh
+# macshell-start-rs: starts macbar-rs for the Hyprland session, again when it crashes. If it keeps crashing right after the start,
+# the original MacShell takes over. Log: ~/.local/state/macshell/macbar-rs.log. Variables: ~/.config/macshell/env
+BIN="$HOME/.local/bin/macbar-rs"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/macshell"
+LOG="$STATE/macbar-rs.log"
+PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"; export PATH
+mkdir -p "$STATE" 2>/dev/null
+if [ -f "$LOG" ] && [ "$(wc -c < "$LOG" | tr -d ' ')" -gt 1048576 ]; then mv -f "$LOG" "$LOG.old"; fi
+log() { printf '%s macshell-start-rs: %s\n' "$(date '+%F %T')" "$*" >> "$LOG" 2>/dev/null; }
+
+i=0
+while [ "$i" -lt 100 ]; do
+    if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$WAYLAND_DISPLAY" ]; then break; fi
+    i=$((i + 1)); sleep 0.2
+done
+# one per session
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/macshell-start-rs-${WAYLAND_DISPLAY:-none}.lock"
+flock -n 9 || exit 0
+
+export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}" XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Hyprland}" XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-Hyprland}"
+if [ -f "$CONF/macshell/env" ]; then set -a; . "$CONF/macshell/env"; set +a; fi
+# the icon theme macshell-start would choose
+if [ -z "${QS_ICON_THEME:-}" ]; then
+    has_theme() { [ -f "/usr/share/icons/$1/index.theme" ] || [ -f "$HOME/.local/share/icons/$1/index.theme" ] || [ -f "$HOME/.icons/$1/index.theme" ]; }
+    t=""
+    for f in "$CONF/gtk-3.0/settings.ini" "$CONF/gtk-4.0/settings.ini"; do
+        [ -z "$t" ] && [ -f "$f" ] && t=$(sed -n 's/^gtk-icon-theme-name *= *//p' "$f" | head -n1)
+    done
+    if [ -z "$t" ] || ! has_theme "$t"; then
+        t=""
+        for c in Papirus-Dark Papirus WhiteSur-dark WhiteSur Tela Adwaita breeze Numix; do has_theme "$c" && { t="$c"; break; }; done
+    fi
+    [ -n "$t" ] && export QS_ICON_THEME="$t"
+fi
+command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP >/dev/null 2>&1
+
+# awww forgets the wallpaper at every reboot
+if command -v awww-daemon >/dev/null 2>&1 && [ -n "$(ls -A "${XDG_CACHE_HOME:-$HOME/.cache}/awww" 2>/dev/null)" ] \
+   && ! pgrep -x hyprpaper >/dev/null 2>&1 && ! pgrep -x swaybg >/dev/null 2>&1 && ! pgrep -x mpvpaper >/dev/null 2>&1 && ! awww query >/dev/null 2>&1; then
+    (
+        exec 9>&-
+        setsid awww-daemon >/dev/null 2>&1 &
+        n=0; while [ "$n" -lt 20 ]; do awww query >/dev/null 2>&1 && break; n=$((n + 1)); sleep 0.25; done
+        awww restore >/dev/null 2>&1
+    ) &
+fi
+
+fast=0
+while :; do
+    log "starting macbar-rs"
+    start=$(date +%s)
+    "$BIN" >>"$LOG" 2>&1 9>&-
+    rc=$?
+    case "$rc" in 0|130|143) exit 0 ;; esac
+    log "ended with code $rc after $(($(date +%s) - start)) s"
+    if [ $(($(date +%s) - start)) -lt 10 ]; then fast=$((fast + 1)); else fast=0; fi
+    if [ "$fast" -ge 4 ]; then
+        log "keeps crashing: the original MacShell takes over"
+        (sleep 6; notify-send -u critical "macbar-rs" "Se oprește imediat după pornire; rulează MacShell-ul original. Jurnal: $LOG") >/dev/null 2>&1 9>&- &
+        exec 9>&-
+        exec sh "$HOME/.local/bin/macshell-start"
+    fi
+    sleep 1
+done
