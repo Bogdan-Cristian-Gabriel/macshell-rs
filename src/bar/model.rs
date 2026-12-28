@@ -100,6 +100,12 @@ pub fn store(keys: &[(&str, Value)]) {
         let _ = store_in(&config_dir().join("macbar/settings.json"), keys);
     }
 }
+/// the original's Dock keeps the wallpaper in its own file as well, and believes that before anything else
+pub fn store_dock_wall(path: &str) {
+    if SAVE.load(std::sync::atomic::Ordering::Relaxed) {
+        let _ = store_in(&config_dir().join("macdock/settings.json"), &[("wallpaperPath", path.into())]);
+    }
+}
 fn store_in(file: &std::path::Path, keys: &[(&str, Value)]) -> Option<()> {
     let mut v: Value = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
     let o = v.as_object_mut()?;

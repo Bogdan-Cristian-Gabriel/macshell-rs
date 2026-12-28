@@ -260,3 +260,6 @@ Pairing a Bluetooth device goes through BlueZ's D-Bus interface (`bus::pair`), n
 that asks before its agent is registered, and mice and keyboards are refused with AuthenticationFailed.
 
 The dust of cleared notifications is drawn by the graphics chip (`shaders/dust.frag`, `Prog::Dust`); without one by the processor.
+
+The glass of the Dock, the widgets and the bar shows the wallpaper chosen last, here or by another program (`awww img`, noticed within
+4 s). A wallpaper chosen here is also written to `macdock/settings.json`, as the original does.

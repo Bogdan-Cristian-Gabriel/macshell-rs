@@ -20,7 +20,8 @@ pub enum News {
     Stir,
     Desk(Desk),
     Icons(Vec<(String, Option<Arc<Pixmap>>)>),
-    Walls(HashMap<String, Arc<Pixmap>>, Option<[f32; 3]>),
+    /// by screen: the pictures, and the files they came from
+    Walls(HashMap<String, Arc<Pixmap>>, Option<[f32; 3]>, HashMap<String, String>),
     Shot(Shot),
     /// next picture of the animated wallpaper
     Frame(wallfilm::Frame),
@@ -31,7 +32,9 @@ struct Ask {
     /// there is a Dock to be seen, over windows that can move
     seen: bool,
     moving: bool,
+    /// the wallpaper chosen here, and whether it is only the still picture of a video
     wallpaper: String,
+    video: bool,
     liquid: bool,
     screens: Vec<(String, u32, u32)>,
     /// glass on the desktop as well
@@ -57,6 +60,8 @@ pub struct Docks {
     screens: Vec<Screen>,
     tx: Sender<News>,
     watch: Option<Watch>,
+    /// the wallpaper's file on every screen
+    pub files: HashMap<String, String>,
     /// the wallpapers as files, for when the video in the glass is switched off
     stills: HashMap<String, Arc<Pixmap>>,
     film: wallfilm::Film,
@@ -90,6 +95,8 @@ fn feed(tx: &Sender<News>, ask: &(Mutex<Ask>, Bell)) -> Option<()> {
     tx.send(News::Trash(trash_full())).ok()?;
     let (mut last, mut had) = (Desk::default(), Ask::default());
     let mut path = None;
+    // what was found on the screen last, and whether that is newer than what was chosen here: another program may set it too
+    let (mut found, mut theirs) = (None::<String>, false);
     let start = Instant::now();
     // when to look: at the windows, at the wallpaper, at the files
     let (mut due, mut wall, mut read) = (Some(start), Some(start), [None::<Instant>; 2]);
@@ -100,6 +107,7 @@ fn feed(tx: &Sender<News>, ask: &(Mutex<Ask>, Bell)) -> Option<()> {
         let now = Instant::now();
         if a != had {
             if (&a.screens, &a.wallpaper, a.liquid) != (&had.screens, &had.wallpaper, had.liquid) { (path, wall) = (None, Some(now)); }
+            if a.wallpaper != had.wallpaper { theirs = false; }
             if a.seen && !had.seen { due = Some(now); }
             if (a.seen || a.desk) && !(had.seen || had.desk) { wall = wall.or(Some(now)); }
             had = a.clone();
@@ -150,8 +158,13 @@ fn feed(tx: &Sender<News>, ask: &(Mutex<Ask>, Bell)) -> Option<()> {
         }
         if over(&mut wall) {
             let set = macshelld::sys::wallpaper().unwrap_or_default();
+            if !set.is_empty() && found.as_ref() != Some(&set) {
+                // a video plays above whatever picture is set
+                theirs = !a.video;
+                found = Some(set.clone());
+            }
             let entry = |k: &str| set.lines().find_map(|l| l.split_once('\t').filter(|l| l.0 == k && !l.1.trim().is_empty())).map(|l| l.1.trim().to_owned());
-            let of = |s: &str| if a.wallpaper.is_empty() { entry(&format!("wallpaper.monitors.{s}")).or_else(|| entry("wallpaper.last")).or_else(|| entry("wallpaper.default")).unwrap_or_default() } else { a.wallpaper.clone() };
+            let of = |s: &str| if a.wallpaper.is_empty() || theirs { entry(&format!("wallpaper.monitors.{s}")).or_else(|| entry("wallpaper.last")).or_else(|| entry("wallpaper.default")).unwrap_or_default() } else { a.wallpaper.clone() };
             let new: Vec<String> = a.screens.iter().map(|s| of(&s.0)).chain([set.clone()]).collect();
             if !a.screens.is_empty() && path.as_ref() != Some(&new) {
                 let mut l = HashMap::new();
@@ -160,8 +173,9 @@ fn feed(tx: &Sender<News>, ask: &(Mutex<Ask>, Bell)) -> Option<()> {
                     let p = p.strip_prefix("~/").map_or_else(|| PathBuf::from(p), |r| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(r));
                     if let Some(w) = std::fs::read(p).ok().and_then(|b| tray::picture_in(b, s.1 / 2, s.2 / 2, true)) { l.insert(s.0.clone(), Arc::new(w)); }
                 }
+                let files = a.screens.iter().zip(&new).filter(|x| !x.1.is_empty()).map(|(s, p)| (s.0.clone(), p.clone())).collect();
                 path = Some(new);
-                tx.send(News::Walls(l, sources::accent())).ok()?;
+                tx.send(News::Walls(l, sources::accent(), files)).ok()?;
             }
             wall = Some(now + Duration::from_secs(4));
         }
@@ -202,7 +216,7 @@ impl Docks {
         std::thread::spawn(move || {
             while let Ok(f) = frames.1.recv() { if t.send(News::Frame(f)).is_err() { break; } }
         });
-        Some(Docks { stills: HashMap::new(), film: wallfilm::Film::new(frames.0), d: Dock::new(set, pins), screens: vec![], watch: Watch::start(shots.0), tx, ask, asked: HashSet::new(), strangers: HashSet::new(), hypr, raise, hidden: false })
+        Some(Docks { files: HashMap::new(), stills: HashMap::new(), film: wallfilm::Film::new(frames.0), d: Dock::new(set, pins), screens: vec![], watch: Watch::start(shots.0), tx, ask, asked: HashSet::new(), strangers: HashSet::new(), hypr, raise, hidden: false })
     }
     pub fn sheets(&mut self) -> impl Iterator<Item = &mut Sheet> {
         self.screens.iter_mut().flat_map(|s| std::iter::once(&mut s.sheet).chain(s.menu.iter_mut().map(|m| &mut m.0)).chain(s.tear.iter_mut().map(|t| &mut t.0)))
@@ -301,7 +315,11 @@ impl App {
                 k.d.icons.extend(v);
                 k.dirty();
             }
-            News::Walls(w, c) => {
+            News::Walls(w, c, files) => {
+                if k.files != files {
+                    k.files = files;
+                    self.bars.iter_mut().for_each(|b| b.dirty = true);
+                }
                 for (n, p) in &w { if !k.d.film.contains(n) { k.d.walls.insert(n.clone(), p.clone()); } }
                 k.d.walls.retain(|n, _| w.contains_key(n) || k.d.film.contains(n));
                 k.stills = w;
@@ -531,7 +549,8 @@ impl App {
         let a = Ask {
             seen: k.screens.iter().any(|s| s.view.seen(now)),
             moving: v.iter().any(|w| w.what == watch::What::Glass) || !self.lives.is_empty() && panes,
-            wallpaper: k.d.set.wallpaper.clone(),
+            wallpaper: Some(&self.m.set.wall.path).filter(|p| !p.is_empty()).unwrap_or(&k.d.set.wallpaper).clone(),
+            video: !self.m.set.wall.video.is_empty(),
             liquid: liquid || desk.is_some() || !self.lives.is_empty(),
             panel: !self.lives.is_empty(),
             desk: desk.is_some_and(|d| !self.m.covered.contains(&d.0)),

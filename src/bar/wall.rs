@@ -176,6 +176,7 @@ fn keep(s: &Shared, f: impl Fn(&mut model::Wall)) {
         ("wallpaperPath", w.path.clone().into()), ("wallpaperVideo", w.video.clone().into()), ("wpRestorePath", w.restore.clone().into()),
         ("wpPairLight", w.pair.0.clone().into()), ("wpPairDark", w.pair.1.clone().into()), ("wallpaperAppearance", w.mode.clone().into()),
     ]);
+    model::store_dock_wall(&w.path);
     s.update(|m| m.set.wall = w);
 }
 fn play(s: &Shared, argv: Vec<String>) {

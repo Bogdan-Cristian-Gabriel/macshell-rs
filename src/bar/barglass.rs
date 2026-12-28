@@ -16,9 +16,9 @@ pub fn wanted(m: &Model) -> bool {
 const REACH: f32 = 72.0;
 
 /// what the picture behind one bar depends on
-pub fn key(set: &Settings, output: &str, size: (u32, u32)) -> u64 {
+pub fn key(set: &Settings, output: &str, file: &str, size: (u32, u32)) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    (output, &set.wall.path, &set.wall.video, size, set.glass_blur.to_bits()).hash(&mut h);
+    (output, file, &set.wall.video, size, set.glass_blur.to_bits()).hash(&mut h);
     h.finish()
 }
 /// the wallpaper of this monitor, as the Dock finds it

@@ -1310,10 +1310,12 @@ impl App {
         let b = &self.bars[i];
         let info = self.outputs.info(&b.output)?;
         let screen = info.logical_size.map(|s| (s.0.max(1) as u32, s.1.max(1) as u32))?;
-        let key = barglass::key(&self.m.set, &b.name, screen);
+        // what is on the screen, which another program may have set
+        let hint = self.dock.as_ref().and_then(|k| k.files.get(&b.name)).unwrap_or(&self.m.set.wall.path);
+        let key = barglass::key(&self.m.set, &b.name, hint, screen);
         if self.bar_walls.get(&b.name).is_none_or(|w| w.0 != key) {
             self.bar_walls.insert(b.name.clone(), (key, None));
-            let (tx, name, hint, h, blur) = (self.bar_tx.clone(), b.name.clone(), self.m.set.wall.path.clone(), b.h, self.m.set.glass_blur);
+            let (tx, name, hint, h, blur) = (self.bar_tx.clone(), b.name.clone(), hint.clone(), b.h, self.m.set.glass_blur);
             std::thread::spawn(move || drop(tx.send((name.clone(), key, barglass::load(&name, &hint, screen, h, blur)))));
         }
         let bd = self.bar_walls.get(&b.name)?.1.clone()?;
