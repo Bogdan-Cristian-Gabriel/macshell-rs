@@ -58,7 +58,7 @@ while :; do
     if [ $(($(date +%s) - start)) -lt 10 ]; then fast=$((fast + 1)); else fast=0; fi
     if [ "$fast" -ge 4 ]; then
         log "keeps crashing: the original MacShell takes over"
-        (sleep 6; notify-send -u critical "macbar-rs" "Se oprește imediat după pornire; rulează MacShell-ul original. Jurnal: $LOG") >/dev/null 2>&1 9>&- &
+        (sleep 6; notify-send -u critical "macbar-rs" "It stops right after starting; the original MacShell is running instead. Log: $LOG") >/dev/null 2>&1 9>&- &
         exec 9>&-
         exec sh "$HOME/.local/bin/macshell-start"
     fi

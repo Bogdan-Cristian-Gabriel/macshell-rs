@@ -205,7 +205,7 @@ Not there yet: the glass knob of a held switch, translations, the closing animat
 
 ## Trial in place of MacShell
 
-- `./trial.sh [MINUTES]` (10): copies the settings to `~/Backups/macshell-proba-DATE`, stops MacShell, runs the release build and
+- `./trial.sh [MINUTES]` (10): copies the settings to `~/Backups/macshell-trial-DATE`, stops MacShell, runs the release build and
   brings MacShell back when the time is up, when macbar-rs ends by itself, on Ctrl+C and when the terminal is closed.
 - Tried in a nested Hyprland with a separate home: time up, macbar-rs killed, terminal closed. Not tried: the real session, and the
   key bindings with a real keyboard (they are registered, and the same `call` works).
@@ -247,7 +247,7 @@ chip) the panels keep the first picture.
 
 ## Installation
 
-- `./install.sh`: copies the settings to `~/Backups/macshell-instalare-DATE`, installs `macbar-rs`, `macshell-start-rs` and `macshell-call`
+- `./install.sh`: copies the settings to `~/Backups/macshell-install-DATE`, installs `macbar-rs`, `macshell-start-rs` and `macshell-call`
   to `~/.local/bin`, changes the autostart and the key bindings in `hyprland.lua` and two calls in MacLock, and takes MacShell's place.
   A drop-in of `macshell-update.service` changes MacLock again after each update.
 - `./install.sh uninstall` undoes all of it and starts MacShell.

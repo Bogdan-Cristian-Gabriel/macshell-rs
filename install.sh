@@ -7,14 +7,14 @@ here=$(cd "$(dirname "$0")" && pwd)
 conf="${XDG_CONFIG_HOME:-$HOME/.config}"; bin="$HOME/.local/bin"
 hypr=$(readlink -f "$conf/hypr/hyprland.lua"); lock="$conf/quickshell/MacLock/LockScreen.qml"
 drop="$conf/systemd/user/macshell-update.service.d"
-[ "${1:-}" = lock ] || { [ "${WAYLAND_DISPLAY:-}" ] && [ "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; } || { echo "Rulează-l dintr-un terminal din Hyprland."; exit 1; }
+[ "${1:-}" = lock ] || { [ "${WAYLAND_DISPLAY:-}" ] && [ "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; } || { echo "Run this from a terminal inside Hyprland."; exit 1; }
 mine() { tr '\0' '\n' 2>/dev/null </proc/$1/environ | grep -qx "WAYLAND_DISPLAY=$WAYLAND_DISPLAY"; }
 shells() { for p in $(pgrep -u "$UID" -x 'qs|quickshell'); do if tr '\0' ' ' </proc/$p/cmdline | grep -qE -- '(-c|--config)[ =]?MacShell( |$)' && mine $p; then echo $p; fi; done; }
 rusts() { for p in $(pgrep -u "$UID" -x macbar-rs); do if mine $p; then echo $p; fi; done; }
 stop() { # stop shells|rusts
     local p; for p in $($1); do kill $p; done
-    for _ in $(seq 50); do [ "$($1)" ] || return 0; sleep .1; done; echo "Nu s-a oprit: $($1)"; return 1; }
-start() { hyprctl dispatch "hl.dsp.exec_cmd(\"sh $bin/$1\")" >/dev/null; for _ in $(seq 80); do sleep .1; if [ "$($2)" ]; then return 0; fi; done; echo "$1 nu a pornit."; return 1; }
+    for _ in $(seq 50); do [ "$($1)" ] || return 0; sleep .1; done; echo "Did not stop: $($1)"; return 1; }
+start() { hyprctl dispatch "hl.dsp.exec_cmd(\"sh $bin/$1\")" >/dev/null; for _ in $(seq 80); do sleep .1; if [ "$($2)" ]; then return 0; fi; done; echo "$1 did not start."; return 1; }
 # swap TEXT TEXT FILE: every occurrence, only if there is one
 swap() { python3 - "$@" <<'P'
 import sys
@@ -37,20 +37,20 @@ uninstall)
     hyprctl reload >/dev/null
     stop rusts; [ "$(shells)" ] || start macshell-start shells
     rm -f "$bin/macbar-rs" "$bin/macshell-start-rs" "$bin/macshell-call"
-    echo "MacShell-ul original rulează din nou."; exit 0;;
+    echo "The original MacShell is running again."; exit 0;;
 "") ;;
-*) echo "Folosire: $0 [uninstall]"; exit 2;;
+*) echo "Usage: $0 [uninstall]"; exit 2;;
 esac
 
 [ -x "$here/target/release/macbar-rs" ] || cargo build --release --bin macbar-rs --manifest-path "$here/Cargo.toml"
-save="$HOME/Backups/macshell-instalare-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$save"
+save="$HOME/Backups/macshell-install-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$save"
 for d in macbar macdock macwidgets macshell; do [ ! -e "$conf/$d" ] || cp -r "$conf/$d" "$save/"; done
 cp "$hypr" "$save/"; [ ! -f "$lock" ] || cp "$lock" "$save/"
 install -Dm755 "$here/target/release/macbar-rs" "$bin/macbar-rs"
 install -m755 "$here/macshell-start-rs" "$here/macshell-call" "$bin/"
 swap 'macshell-start"' 'macshell-start-rs"' "$hypr"
 swap 'local qs = "qs -c MacShell ipc call "' 'local qs = "~/.local/bin/macshell-call "' "$hypr"
-grep -q 'macshell-start-rs"' "$hypr" && grep -q 'macshell-call' "$hypr" || { echo "Nu am găsit rândurile MacShell în $hypr."; cp "$save/hyprland.lua" "$hypr"; exit 1; }
+grep -q 'macshell-start-rs"' "$hypr" && grep -q 'macshell-call' "$hypr" || { echo "MacShell's lines were not found in $hypr."; cp "$save/hyprland.lua" "$hypr"; exit 1; }
 if [ -f "$lock" ]; then
     swap "$call_old" "$call_new" "$lock"
     # the daily update brings the original file back
@@ -60,5 +60,5 @@ fi
 hyprctl reload >/dev/null
 stop shells; stop rusts
 start macshell-start-rs rusts || { "$0" uninstall; exit 1; }
-sleep 3; [ "$(rusts)" ] || { echo "macbar-rs s-a oprit; pun MacShell înapoi."; "$0" uninstall; exit 1; }
-echo "macbar-rs rulează (PID $(rusts)). Copia dinainte: $save. Înapoi: $here/install.sh uninstall"
+sleep 3; [ "$(rusts)" ] || { echo "macbar-rs has stopped; bringing MacShell back."; "$0" uninstall; exit 1; }
+echo "macbar-rs is running (PID $(rusts)). Backup: $save. To go back: $here/install.sh uninstall"
