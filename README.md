@@ -3,7 +3,7 @@
 [MacShell](https://github.com/0-ss/MacShell), the macOS-like desktop shell for Hyprland, rewritten in Rust. No Qt and no Quickshell
 at run time: Wayland directly, OpenGL ES for the glass, and the processor when there is no usable graphics chip.
 
-![Desktop with widgets, Dock and Control Center](docs/img/desktop.jpg)
+![Control Center, widgets and Dock](docs/img/control-center.jpg)
 
 ![Spotlight](docs/img/spotlight.jpg)
 
