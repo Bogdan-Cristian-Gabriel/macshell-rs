@@ -5,7 +5,7 @@ at run time: Wayland directly, OpenGL ES for the glass, and the processor when t
 
 ![Control Center, widgets and Dock](docs/img/control-center.jpg)
 
-![Spotlight](docs/img/spotlight.jpg)
+![Spotlight](docs/img/spotlight-search.jpg)
 
 This is an unofficial port. The design, the behaviour, the shaders it started from and the assets it loads are the work of
 [0-ss (Rickky)](https://github.com/0-ss) and the MacShell contributors. It follows MacShell 0.4.3.
